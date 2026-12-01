@@ -9,7 +9,7 @@ import { nationalRankingSources, nationalRankingMethod, nationalUniversityGroups
 import { publicConfig } from '../site-config.js';
 import { readRoute, currentUniversityId, homePath, rankingPath, universityPath, navigate } from './navigation.js';
 import { escapeHtml as escape, pageMetadata, updatePageMetadata, getRankingTopic } from './seo.js';
-import { createAnalytics, mountAnalyticsControls } from './analytics.js';
+import { createAnalytics } from './analytics.js';
 
 const icons = {
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -776,6 +776,18 @@ function handleNavigation() {
   if (location.hash.startsWith('#/')) history.replaceState(null, '', readRoute().path);
   applyRoute(); render(); window.scrollTo(0, 0);
 }
+const scrollToTopButton = document.getElementById('explorer-scroll-top');
+function updateScrollToTopVisibility() {
+  if (scrollToTopButton) scrollToTopButton.hidden = window.scrollY <= 300;
+}
+scrollToTopButton?.addEventListener('click', () => {
+  window.scrollTo({
+    top: 0,
+    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+  });
+});
+window.addEventListener('scroll', updateScrollToTopVisibility, { passive: true });
+updateScrollToTopVisibility();
 window.addEventListener('hashchange', () => { if (location.hash.startsWith('#/')) handleNavigation(); });
 window.addEventListener('popstate', handleNavigation);
 window.addEventListener('app:navigate', handleNavigation);
@@ -792,7 +804,6 @@ document.addEventListener('error', event => {
   if (!failedLogos.has(source)) { failedLogos.add(source); console.error('Official identity asset failed:', source); notify('일부 공식 로고를 불러오지 못했습니다. 출처에서 학교 상징을 확인하세요.'); }
 }, true);
 handleNavigation();
-mountAnalyticsControls(analytics);
 Promise.resolve(document.fonts?.ready).then(() => {
   document.getElementById('app-loader')?.classList.add('is-hidden');
 });

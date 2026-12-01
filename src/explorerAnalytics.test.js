@@ -1,26 +1,42 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mountAnalyticsControls } from '../public/university-explorer/src/analytics.js';
+import { createAnalytics } from '../public/university-explorer/src/analytics.js';
 
-test('analytics consent dialog opens only when requested from settings', () => {
-  const listeners = new Map();
-  const dialog = { opened: 0, showModal() { this.opened += 1; }, close() {} };
-  const settings = { addEventListener(type, listener) { listeners.set(type, listener); } };
-  const controls = {
-    className: '',
-    innerHTML: '',
-    addEventListener() {},
-    querySelector(selector) {
-      if (selector === 'dialog') return dialog;
-      if (selector === '.analytics-settings') return settings;
-      throw new Error(`Unexpected selector: ${selector}`);
+function createEnvironment() {
+  const scripts = [];
+  return {
+    scripts,
+    navigator: {},
+    location: { origin: 'https://example.test' },
+    document: {
+      referrer: '',
+      createElement: () => ({}),
+      head: { append: script => scripts.push(script) },
     },
   };
-  const document = { createElement: () => controls, body: { append() {} } };
+}
 
-  mountAnalyticsControls({ enabled: true, needsConsent: true }, document);
-  assert.equal(dialog.opened, 0);
+test('configured analytics starts by default without a consent dialog', () => {
+  const environment = createEnvironment();
+  const analytics = createAnalytics({ measurementId: 'G-ABCDEF1234' }, environment);
 
-  listeners.get('click')();
-  assert.equal(dialog.opened, 1);
+  assert.equal(environment.scripts.length, 1);
+  assert.equal(environment.scripts[0].src, 'https://www.googletagmanager.com/gtag/js?id=G-ABCDEF1234');
+  assert.ok(environment.dataLayer.some(([type, action, settings]) =>
+    type === 'consent' && action === 'default' && settings.analytics_storage === 'granted'));
+
+  analytics.track('/university-explorer/', '대학 탐색기');
+  assert.ok(environment.dataLayer.some(([type, event, details]) =>
+    type === 'event' && event === 'page_view' && details.page_path === '/university-explorer/'));
+});
+
+test('analytics remains disabled without an ID or when browser privacy controls block it', () => {
+  const noIdEnvironment = createEnvironment();
+  createAnalytics({ measurementId: '' }, noIdEnvironment);
+  assert.equal(noIdEnvironment.scripts.length, 0);
+
+  const privateEnvironment = createEnvironment();
+  privateEnvironment.navigator.globalPrivacyControl = true;
+  createAnalytics({ measurementId: 'G-ABCDEF1234' }, privateEnvironment);
+  assert.equal(privateEnvironment.scripts.length, 0);
 });

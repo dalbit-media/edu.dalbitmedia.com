@@ -19,9 +19,10 @@ The university and major explorer opens in a new tab from the main navigation.
 Its full-screen static application and reference datasets live under
 `public/university-explorer/`; keep that directory when deploying the built site.
 The build prerenders the explorer's public routes with page-specific SEO metadata
-and includes them in the sitemap. To enable its consent-based Google Analytics 4
-tracking, set `GOOGLE_ANALYTICS_ID=G-XXXXXXXXXX` in `.env` before building. Leave
-it blank to disable analytics; the explorer only starts tracking after consent.
+and includes them in the sitemap. To enable Google Analytics 4 on the explorer
+only, set `GOOGLE_ANALYTICS_ID=G-XXXXXXXXXX` in `.env` before building. Tracking
+starts automatically when configured unless the browser's GPC or Do Not Track
+setting blocks it. Leave the ID blank to disable analytics.
 
 ## Consultation services
 

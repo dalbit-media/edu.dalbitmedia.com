@@ -560,13 +560,25 @@ button, input, select, summary { min-height: 24px; }
 .seo-ranking-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--border); }
 .seo-ranking-list a { font-weight: 600; }
 .seo-ranking-list span { color: #526457; }
-.analytics-settings { position: fixed; right: 12px; bottom: 12px; z-index: 35; padding: 8px 12px; border: 1px solid var(--border); border-radius: 4px; background: #fff; color: #36513c; }
-.analytics-controls dialog { width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: 20px; }
-.analytics-controls h2 { font-size: 20px; }
-.analytics-controls p { font-size: 14px; line-height: 1.8; }
-.analytics-controls dialog > div { display: flex; justify-content: flex-end; gap: 12px; }
-.analytics-controls [data-consent] { min-width: 80px; min-height: 44px; padding: 8px 16px; border: 1px solid var(--border); border-radius: 4px; }
-.analytics-controls [data-consent="granted"] { color: #fff; background: #25462e; }
+#explorer-scroll-top {
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 50;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 1px solid #d6dfd8;
+  border-radius: 50%;
+  background: #fff;
+  color: #245949;
+  box-shadow: 0 4px 16px #173c3420;
+}
+#explorer-scroll-top[hidden] { display: none; }
+#explorer-scroll-top svg { width: 20px; height: 20px; }
+#explorer-scroll-top:hover { background: #eff5f2; border-color: #75978c; }
+#explorer-scroll-top:focus-visible { outline: 3px solid #527d6c; outline-offset: 3px; }
 @media (max-width: 760px) {
   .filter-select select, .search-input input, .school-directory-filters input, .school-directory-filters select, .directory-search input { font-size: 16px; min-height: 44px; }
   .school-section summary, .ranking-source-footer summary { min-height: 44px; padding-block: 8px; }
