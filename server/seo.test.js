@@ -38,7 +38,11 @@ test('production routes serve crawler-ready HTML, noindex private pages, proper 
   const base = `http://127.0.0.1:${server.address().port}`;
   const explorer = await fetch(base + '/university-explorer/');
   assert.equal(explorer.status, 200);
-  assert.match(await explorer.text(), /src="\/university-explorer\/src\/main\.js"/);
+  const explorerHomeHtml = await explorer.text();
+  assert.match(explorerHomeHtml, /src="\/university-explorer\/src\/main\.js"/);
+  assert.match(explorerHomeHtml, /id="app-loader" role="status"/);
+  assert.match(explorerHomeHtml, /@keyframes explorer-loader-spin/);
+  assert.ok(explorerHomeHtml.indexOf('/university-explorer/src/style.css') < explorerHomeHtml.indexOf('fonts.googleapis.com/css2'));
   const explorerRoute = await fetch(base + '/university-explorer/university/ajou/');
   assert.equal(explorerRoute.status, 200);
   const explorerHtml = await explorerRoute.text();

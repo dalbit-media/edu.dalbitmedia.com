@@ -793,3 +793,6 @@ document.addEventListener('error', event => {
 }, true);
 handleNavigation();
 mountAnalyticsControls(analytics);
+Promise.resolve(document.fonts?.ready).then(() => {
+  document.getElementById('app-loader')?.classList.add('is-hidden');
+});

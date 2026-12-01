@@ -9,14 +9,49 @@
     <meta name="description" content="한국 대학의 전공별 공표 순위와 공식 학과·학위 자료를 검색하고 비교하는 도구." />
     <title>대학 탐색기 — 전공 탐색 도구</title>
     <!--site-meta:end-->
+    <link rel="stylesheet" href="/university-explorer/src/style.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/university-explorer/src/style.css" />
+    <style>
+      #app-loader {
+        position: fixed;
+        z-index: 9999;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 14px;
+        background: #f8f9f6;
+        color: #245949;
+        font: 600 14px/1.5 system-ui, sans-serif;
+        transition: opacity 180ms ease, visibility 180ms ease;
+      }
+      #app-loader.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+      #app-loader[hidden] { display: none; }
+      #app-loader .loading-spinner {
+        width: 38px;
+        height: 38px;
+        border: 3px solid #dfe7df;
+        border-top-color: #245949;
+        border-radius: 50%;
+        animation: explorer-loader-spin 800ms linear infinite;
+      }
+      @keyframes explorer-loader-spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) {
+        #app-loader { transition: none; }
+        #app-loader .loading-spinner { animation: none; }
+      }
+    </style>
   </head>
   <body>
     <a class="skip-link" href="#main-content" data-skip-content>본문으로 건너뛰기</a>
     <div id="app"></div>
+    <div id="app-loader" role="status" aria-live="polite" aria-label="대학 탐색기를 불러오는 중">
+      <span class="loading-spinner" aria-hidden="true"></span>
+      <span>대학 탐색기를 불러오는 중</span>
+    </div>
+    <noscript><style>#app-loader { display: none; }</style></noscript>
     <script type="module" src="/university-explorer/src/main.js"></script>
   </body>
 </html>
