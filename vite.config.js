@@ -24,6 +24,10 @@ export default defineConfig(({ mode }) => {
           response.end(path === '/robots.txt' ? renderRobots(origin) : renderSitemap(origin));
           return;
         }
+        if (path === '/university-explorer' || path.startsWith('/university-explorer/')) {
+          next();
+          return;
+        }
         const seo = getPageSeo(path, origin);
         if (request.headers.accept?.includes('text/html')) {
           response.statusCode = seo.status;

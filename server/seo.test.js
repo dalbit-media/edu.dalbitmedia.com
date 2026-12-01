@@ -36,6 +36,16 @@ test('production routes serve crawler-ready HTML, noindex private pages, proper 
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
   const base = `http://127.0.0.1:${server.address().port}`;
+  const explorer = await fetch(base + '/university-explorer/');
+  assert.equal(explorer.status, 200);
+  assert.match(await explorer.text(), /src="\/university-explorer\/src\/main\.js"/);
+  const explorerRoute = await fetch(base + '/university-explorer/university/ajou/');
+  assert.equal(explorerRoute.status, 200);
+  assert.match(await explorerRoute.text(), /id="app"/);
+  const explorerData = await fetch(base + '/university-explorer/src/institution-admissions/ajou.json');
+  assert.equal(explorerData.status, 200);
+  assert.match(explorerData.headers.get('content-type'), /application\/json/);
+  assert.ok(Array.isArray(await explorerData.json()));
   for (const path of getPublicPaths()) {
     const response = await fetch(base + path);
     assert.equal(response.status, 200, path);

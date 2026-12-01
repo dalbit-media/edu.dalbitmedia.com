@@ -3,12 +3,13 @@ import { RESEARCH_READINGS } from './researchLibrary.js';
 export function getRoute(pathname) {
   const path = pathname === '/' ? '/' : pathname.replace(/\/+$/, '');
   const isResearch = path === '/research' || path.startsWith('/research/');
+  const isExplorer = path === '/explorer';
   const readingId = path.startsWith('/research/') ? path.slice('/research/'.length) : null;
   const reading = RESEARCH_READINGS.find((item) => item.id === readingId && item.pdfFile);
   const isAdmin = path === '/admin';
   const isPayment = ['/payment/success', '/payment/fail'].includes(path);
-  const found = path === '/' || path === '/research' || Boolean(reading) || isAdmin || isPayment;
-  return { path, isResearch, readingId, reading, isAdmin, isPayment, found };
+  const found = path === '/' || path === '/research' || isExplorer || Boolean(reading) || isAdmin || isPayment;
+  return { path, isResearch, isExplorer, readingId, reading, isAdmin, isPayment, found };
 }
 
 export function getLegacyPath(hash) {

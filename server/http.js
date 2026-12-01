@@ -44,6 +44,8 @@ export async function readJson(request) {
 const contentTypes = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
   '.pdf': 'application/pdf', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
+  '.json': 'application/json; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif', '.webp': 'image/webp',
 };
 
 export function servePublicPage(request, response, url, { staticRoot, publicOrigin }) {
@@ -62,6 +64,12 @@ export function servePublicPage(request, response, url, { staticRoot, publicOrig
   requireValue(staticRoot, '프런트엔드 개발 서버를 이용해 주세요.', 404);
   const seoPath = path.endsWith('/index.html') ? path.slice(0, -'/index.html'.length) || '/' : path;
   const route = getRoute(seoPath);
+  const isExplorerApp = path === '/university-explorer' || path.startsWith('/university-explorer/');
+  if (path === '/university-explorer') {
+    response.writeHead(301, { Location: '/university-explorer/' });
+    response.end();
+    return;
+  }
   if (route.found && route.path !== path) {
     response.writeHead(301, { Location: route.path + url.search });
     response.end();
@@ -72,9 +80,10 @@ export function servePublicPage(request, response, url, { staticRoot, publicOrig
   requireValue(target === root || target.startsWith(root + sep), '잘못된 경로입니다.', 400);
   const isAsset = Boolean(extname(target));
   if (isAsset) requireValue(existsSync(target) && statSync(target).isFile(), '파일을 찾을 수 없습니다.', 404);
-  const asset = isAsset ? target : route.found ? resolve(target, 'index.html') : resolve(root, '404.html');
+  const asset = isAsset ? target : route.found ? resolve(target, 'index.html')
+    : isExplorerApp ? resolve(root, 'university-explorer/index.html') : resolve(root, '404.html');
   requireValue(existsSync(asset), '먼저 npm run build를 실행해 주세요.', 503);
-  const seo = extname(asset) === '.html' ? getPageSeo(seoPath, publicOrigin) : null;
+  const seo = !isExplorerApp && extname(asset) === '.html' ? getPageSeo(seoPath, publicOrigin) : null;
   response.writeHead(seo?.status || 200, {
     'Content-Type': contentTypes[extname(asset)] || 'application/octet-stream',
     'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin',

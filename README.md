@@ -13,6 +13,14 @@ Run `npm run zip` in a Git repository with at least one commit to create
 untracked files and uncommitted edits are not included. The output archive is
 ignored by Git. This command does not initialize a repository or create commits.
 
+## University explorer
+
+The university and major explorer is available from the main navigation at
+`/explorer`. Its static application and bundled reference datasets live under
+`public/university-explorer/`; keep that directory when deploying the built site.
+The embedded app uses its own URL namespace so its routes and assets do not
+overlap the main site.
+
 ## Consultation services
 
 The consultation overview focuses on learning-science-informed career and academic

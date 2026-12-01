@@ -18,7 +18,7 @@ export function validateSiteOrigin(value) {
 }
 
 export function getPublicPaths() {
-  return ['/', '/research', ...RESEARCH_READINGS.filter((item) => item.pdfFile).map((item) => `/research/${item.id}`)];
+  return ['/', '/research', '/explorer', ...RESEARCH_READINGS.filter((item) => item.pdfFile).map((item) => `/research/${item.id}`)];
 }
 
 export function getPageSeo(pathname, origin = DEFAULT_ORIGIN) {
@@ -30,6 +30,9 @@ export function getPageSeo(pathname, origin = DEFAULT_ORIGIN) {
   if (route.path === '/research') {
     title = '학습과학 연구 자료 · EDPSY501·542·583 | 달빛에듀';
     description = `학습과학·인간 발달 문헌 ${RESEARCH_READINGS.length}편을 8개 주제로 살펴봅니다. 연구 맥락과 적용 한계, EDPSY501·EDPSY542·EDPSY583 읽기 자료의 한국어 해설과 원문 PDF를 제공합니다.`;
+  } else if (route.isExplorer) {
+    title = '한국 대학·전공 탐색기 | 달빛에듀';
+    description = '한국 대학의 전공별 공표 순위와 공식 학과·학위 자료, 대학별 입학·재정 정보를 검색하고 비교합니다.';
   } else if (route.reading) {
     title = `${route.reading.title} | ${route.reading.courseCode} · 달빛에듀`;
     description = `${route.reading.courseCode} 읽기 자료: ${route.reading.summary} 원문 PDF와 근거 쪽수를 확인하세요.`;
