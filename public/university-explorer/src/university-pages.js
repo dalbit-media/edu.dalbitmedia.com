@@ -3,7 +3,6 @@ import { institutionWarning } from './institution-warnings.js';
 import { renderApplicantFacts, renderFinancialDetails, programCount, renderAdmissionsDetails, renderAdmissionsRows } from './university-facts.js';
 import { getNationalRankingEvidence, getNationalUniversityRows } from './data.js';
 import { currentUniversityId, universityPath } from './navigation.js';
-import { renderUniversityIntroduction, renderIntroductionSources } from './university-introductions.js';
 
 const pageState = { query: '', region: 'all', scope: 'roots', type: 'all', risk: 'all', programQuery: '', degree: 'all', college: 'all', tab: 'departments' };
 const disclosureRequests = new Map();
@@ -60,11 +59,12 @@ export async function renderSchoolPage(id, target, ui) {
   const { escape, crest, icon, rankFacts } = ui;
   const u = getUniversityById(id);
   if (!u) { target.innerHTML = '<section class="empty-state"><h1>대학을 찾을 수 없습니다</h1><a href="/universities/">전체 대학 보기</a></section>'; return; }
+  const introductionsPromise = import('./university-introductions.js');
   if (currentSchoolId !== id) {
     pageState.programQuery = ''; pageState.degree = 'all'; pageState.college = 'all'; pageState.tab = 'departments';
     currentSchoolId = id; currentPrograms = [];
   }
-  document.title = `${u.name} — 대학의 정석`;
+  document.title = `${u.name} — 대학 탐색기`;
   const children = universities.filter(s => s.parentId === id);
   const parent = getUniversityById(u.parentId);
   const evidence = [...getNationalRankingEvidence().filter(e => e.universityId === id), ...domesticRankingGroups.flatMap(g => {
@@ -85,7 +85,7 @@ export async function renderSchoolPage(id, target, ui) {
     <div class="workspace-controls"><button class="mobile-menu icon-button" data-action="menu" aria-label="메뉴 열기" aria-controls="college-sidebar" aria-expanded="false">${icon('menu')}</button><a class="text-button" href="${ui.rankingPath}">순위로 돌아가기</a><a class="text-button" href="/universities/">전체 대학</a></div>
     <div class="school-page-heading">${crest(u, true)}<div class="school-page-title"><h1>${escape(u.name)} ${institutionWarning(u, escape)}</h1>${u.en ? `<p>${escape(u.en)}</p>` : ''}<small>${escape(u.kind)} · ${escape(u.establishment)} · ${escape(u.region)}</small></div>
     ${bookmarkButton(u, ui)}</div>
-    ${renderUniversityIntroduction(u, escape)}
+    <p class="school-introduction" id="school-introduction" aria-live="polite">학교 소개를 불러오는 중입니다.</p>
     ${u.lifecycle.state === 'closed' || u.lifecycle.state === 'merged' ? `<p class="data-error">${u.lifecycle.integrationAuthorizedOn ? `${u.lifecycle.integrationAuthorizedOn} 폐지·통합 인가 기록이 있는 과거 공시 기관입니다. 인가일을 통합 완료일로 단정하지 않습니다.` : `${u.lifecycle.closedOn || `${u.lifecycle.year}년`} ${u.lifecycle.state === 'closed' ? '폐교' : '통합'}된 과거 공시 기관입니다.`} 아래 학과는 역사 자료이며 현행 모집 목록이 아닙니다. ${successor ? `<a href="${universityPath(successor.id)}">현재 학교: ${escape(successor.name)}</a>` : ''} <a href="${u.lifecycle.source.url}" target="_blank" rel="noopener noreferrer">${escape(u.lifecycle.source.title)}</a></p>` : ''}
     <div class="school-quick-links">${u.profileSource ? `<a href="${escape(u.profileSource)}" target="_blank" rel="noopener noreferrer">공식 홈페이지 ${icon('arrow')}</a>` : '<span>공식 홈페이지 주소 미확인</span>'}
     <a href="${/전문|기능/.test(u.kind) ? 'https://www.procollege.kr/' : 'https://www.adiga.kr/'}" target="_blank" rel="noopener noreferrer">입학정보 확인 ${icon('arrow')}</a></div>
@@ -107,13 +107,31 @@ export async function renderSchoolPage(id, target, ui) {
     <section class="school-section" id="school-campus" tabindex="-1"><h2>캠퍼스·생활·연락처</h2>${u.campuses.length ? `<div class="campus-grid">${u.campuses.map(c => `<article><h3>${escape(c.branch)} · ${escape(c.region)}</h3><p>${escape(c.address || '주소 미공시')}</p>${c.phone ? `<a href="tel:${escape(c.phone.replace(/[^\d+]/g, ''))}">${escape(c.phone)}</a>` : '<span>전화 미공시</span>'}${c.foundedOn ? `<small>공시 설립일 ${escape(c.foundedOn)}</small>` : ''}${c.website ? `<a href="${escape(c.website)}" target="_blank" rel="noopener noreferrer">캠퍼스 공식 안내 · 기숙사·생활 정보 확인</a>` : ''}${c.address ? `<a href="https://map.naver.com/p/search/${encodeURIComponent(c.address)}" target="_blank" rel="noopener noreferrer">공시 주소 지도 보기</a>` : ''}</article>`).join('')}</div>` : `<p>${u.financialOnly ? '기본정보·학과 공시가 연결되지 않은 기관입니다. 학교명·지역은 등록금·장학금 재정자료에서 확인했습니다.' : '기본정보 표에 없는 기관입니다. 학과 공시자료에서 학교명·지역·학위만 확인했습니다.'}</p>`}</section>
     </div>
     <details class="school-section school-provenance"><summary>출처·공시 기준</summary>
-    ${renderIntroductionSources(u, escape)}
+    <div id="school-introduction-sources" aria-live="polite"></div>
     <p>공시 기준 ${u.year}년 · 갱신 ${u.updatedOn} · 확인 ${directoryStats.reviewedOn}. ${u.financialOnly ? '재정자료 추가 등재 기관이며 학과 공시는 미연결입니다. 학과가 없다는 뜻이 아닙니다.' : '폐과 제외. 동일 학과의 학위·주야·캠퍼스별 기록을 구분하며 현재 모집을 보장하지 않습니다.'}</p>
     <a href="${source.url}" target="_blank" rel="noopener noreferrer">${source.title}</a><br><a href="${directorySources['official-departments'].url}" target="_blank" rel="noopener noreferrer">학과·학위·교과목·관련직업 공시 원문</a>
     ${evidence.length ? `<details><summary>국내 평가·지표 ${evidence.length}건 · 서로 다른 기준</summary>${evidence.map(e => `<article class="school-evidence"><h3>${escape(e.publisher)} ${e.year} · ${escape(e.subject)}</h3>${rankFacts(e)}</article>`).join('')}</details>` : ''}
     <p>${u.logo?.symbolPath ? `<a href="${escape(u.logo.pageUrl)}" target="_blank" rel="noopener noreferrer">${u.logo.publisher ? `${escape(u.logo.publisher)} 대학 로고` : u.logo.kind === 'logo' ? '공식 사이트 로고' : '공식 사이트 아이콘'} 출처</a> · 확인 ${u.logo.reviewedOn} · 교명 워드마크 제외${u.logo.identityOwnerName ? ` · ${escape(u.logo.identityOwnerName)} 공통 학교 상징 · 학과·캠퍼스 소속을 추가 추정하지 않습니다` : ''}` : '공식 심볼 미확인 · 교명 워드마크나 가짜 문장을 대신 표시하지 않습니다.'}</p>
     <p class="domestic-guidance">공시 등재와 기관평가인증은 별개입니다. 일반대학은 <a href="https://aims.kcue.or.kr/" target="_blank" rel="noopener noreferrer">한국대학평가원</a>, 전문대학은 <a href="https://www.kave.or.kr/" target="_blank" rel="noopener noreferrer">고등직업교육평가인증원</a>에서 인증 기간을 확인하세요. 의료·건축 등 전공 인증은 해당 인증기관에서 확인해야 합니다.</p></details>
     </section>`;
+  void introductionsPromise.then((introductions) => {
+    if (currentUniversityId() !== id) return;
+    const introduction = document.querySelector('#school-introduction');
+    const sources = document.querySelector('#school-introduction-sources');
+    if (introduction) introduction.outerHTML = introductions.renderUniversityIntroduction(u, escape);
+    if (sources) sources.outerHTML = introductions.renderIntroductionSources(u, escape);
+  }).catch((error) => {
+    console.error('Unable to load university introductions:', id, error);
+    if (currentUniversityId() !== id) return;
+    const introduction = document.querySelector('#school-introduction');
+    if (introduction) {
+      introduction.className = 'school-introduction data-error';
+      introduction.setAttribute('role', 'alert');
+      introduction.textContent = '학교 소개를 불러오지 못했습니다. 학교 공시 기준과 출처를 확인해 주세요.';
+    }
+    const sources = document.querySelector('#school-introduction-sources');
+    if (sources) sources.innerHTML = '<p class="data-error" role="alert">학교 소개 근거를 불러오지 못했습니다.</p>';
+  });
   if (u.admissions) void loadAdmissions(u);
   try {
     const programs = await loadInstitutionDisclosure(`/university-explorer/src/institution-programs/${id}.json`, u.programCount);

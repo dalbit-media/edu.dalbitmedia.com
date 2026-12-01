@@ -8,7 +8,7 @@ const origin = 'https://dalbit.example';
 
 test('all public pages have unique titles, descriptions, absolute canonicals and structured data', () => {
   const paths = getPublicPaths();
-  assert.equal(paths.length, 15);
+  assert.equal(paths.length, 14);
   const titles = new Set();
   const descriptions = new Set();
   for (const path of paths) {
@@ -49,8 +49,6 @@ test('admin, transactional callbacks and missing pages are noindex and never adv
     assert.equal(seo.status, path.includes('missing') ? 404 : 200);
   }
   assert.equal(getRoute('/research/').path, '/research');
-  assert.equal(getRoute('/explorer/').isExplorer, true);
-  assert.equal(getPageSeo('/explorer', origin).status, 200);
   assert.equal(getLegacyPath('#/research'), '/research');
   assert.equal(getLegacyPath('#/research/reading'), '/research/reading');
   assert.equal(getLegacyPath('#admin'), '/admin');
@@ -61,6 +59,7 @@ test('sitemap lists only owned indexable pages and robots lets crawlers read adm
   const sitemap = renderSitemap(origin);
   assert.equal((sitemap.match(/<loc>/g) ?? []).length, 15);
   for (const path of getPublicPaths()) assert.ok(sitemap.includes(`<loc>${origin}${path}</loc>`));
+  assert.ok(sitemap.includes(`<loc>${origin}/university-explorer/</loc>`));
   assert.doesNotMatch(sitemap, /\/admin|\/payment|\/404|#\/research/);
   const robots = renderRobots(origin);
   assert.match(robots, /Disallow: \/api\//);

@@ -7,7 +7,7 @@ import { getNationalUniversityRows, getDepartmentRankingRows, getDepartmentPrima
 import { getAdmissionCompetitionGroups, getAdmissionCompetitionEvidence, competitionStats, competitionSource } from './data.js';
 import { nationalRankingSources, nationalRankingMethod, nationalUniversityGroups, fallbackScoringMethod, directorySources } from './data.js';
 import { publicConfig } from '../site-config.js';
-import { readRoute, currentUniversityId, rankingPath, universityPath, navigate } from './navigation.js';
+import { readRoute, currentUniversityId, homePath, rankingPath, universityPath, navigate } from './navigation.js';
 import { escapeHtml as escape, pageMetadata, updatePageMetadata, getRankingTopic } from './seo.js';
 import { createAnalytics, mountAnalyticsControls } from './analytics.js';
 
@@ -138,7 +138,7 @@ function rankingFilters(globalView, inProfile) {
 function render() {
   const initialRoute = readRoute();
   if (['home', 'department', 'national'].includes(initialRoute.type)) {
-    const path = initialRoute.type === 'home' && state.dataView === 'department' && state.discipline === 'cs' ? '/' : rankingContextPath();
+    const path = initialRoute.type === 'home' && state.dataView === 'department' && state.discipline === 'cs' ? homePath : rankingContextPath();
     if (location.pathname !== path) history.replaceState(null, '', path);
   }
   const page = pageMetadata(readRoute(), publicConfig.siteUrl);
@@ -164,7 +164,7 @@ function render() {
   app.classList.toggle('ranking-profile', rankingProfile);
   app.innerHTML = `
     <aside class="sidebar" id="college-sidebar">
-      <div class="sidebar-brand"><a class="brand" href="/" aria-label="대학의 정석 홈">${icon('graduation')} 대학의 정석</a><button class="sidebar-close icon-button" data-action="menu" aria-label="메뉴 닫기">${icon('close')}</button></div>
+      <div class="sidebar-brand"><a class="brand" href="/" aria-label="대학 탐색기 홈">${icon('graduation')} 대학 탐색기</a><button class="sidebar-close icon-button" data-action="menu" aria-label="메뉴 닫기">${icon('close')}</button></div>
       <div class="sidebar-shortcuts">
       <button class="side-link ${state.tab === 'rankings' && !globalView ? 'active' : ''}" data-tab="rankings">${icon('chart')} 전공별 대학 순위</button>
       <a class="side-link" href="/universities/">${icon('graduation')} 전체 대학 <span class="count">${directoryCount}</span></a>
@@ -205,16 +205,16 @@ function renderResults({ updateProfile = true } = {}) {
   const main = document.querySelector('main');
   const profilePane = document.querySelector('#school-detail-pane');
   const previousTitle = document.title;
-  if (readRoute().type === 'directory') { document.title = '전체 대학 — 대학의 정석'; renderSchoolDirectory(main, pageUI()); return; }
+  if (readRoute().type === 'directory') { document.title = '전체 대학 — 대학 탐색기'; renderSchoolDirectory(main, pageUI()); return; }
   if (currentUniversityId() !== null && !profilePane) {
     renderSchoolPage(currentUniversityId(), main, pageUI());
     return;
   }
-  document.title = '대학의 정석 — 전공 탐색 도구';
-  if (state.dataView === 'department') { document.title = `대학의 정석 — ${currentDiscipline().name} 전공별 대학 순위`; renderCutoffResults(); }
-  else if (state.dataView === 'competition') { document.title = '대학의 정석 — 지원 경쟁률'; renderCompetitionResults(); }
-  else if (state.dataView === 'cutoff') { document.title = '대학의 정석 — 한국 대학 순위'; renderCutoffResults(); }
-  else if (state.dataView === 'brand') { document.title = '대학의 정석 — 브랜드·평판'; renderBrandResults(); }
+  document.title = '대학 탐색기 — 전공 탐색 도구';
+  if (state.dataView === 'department') { document.title = `대학 탐색기 — ${currentDiscipline().name} 전공별 대학 순위`; renderCutoffResults(); }
+  else if (state.dataView === 'competition') { document.title = '대학 탐색기 — 지원 경쟁률'; renderCompetitionResults(); }
+  else if (state.dataView === 'cutoff') { document.title = '대학 탐색기 — 한국 대학 순위'; renderCutoffResults(); }
+  else if (state.dataView === 'brand') { document.title = '대학 탐색기 — 브랜드·평판'; renderBrandResults(); }
   else {
     if (state.dataView === 'verified') renderVerifiedResults();
     else if (state.dataView === 'domestic') renderDomesticResults();

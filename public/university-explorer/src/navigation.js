@@ -1,5 +1,7 @@
 const appBasePath = '/university-explorer';
-const appPath = path => `${appBasePath}${path === '/' ? '/' : path}`;
+export const homePath = `${appBasePath}/`;
+const appPath = path => path === '/' ? homePath : `${appBasePath}${path}`;
+export const directoryPath = appPath('/universities/');
 
 export const universityPath = id => appPath(`/university/${encodeURIComponent(id)}/`);
 export const rankingPath = id => appPath(id ? `/rankings/${encodeURIComponent(id)}/` : '/rankings/');

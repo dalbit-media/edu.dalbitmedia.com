@@ -1,15 +1,14 @@
 import { universities, getUniversityById, getDirectoryInstitutions, getAvailableDepartmentFields, getDepartmentRankingRows, getDepartmentPrimaryAssessment, getNationalUniversityRows, directorySources, directoryStats, nationalRankingSources, brandRankingSources } from './data.js';
-import { readRoute, rankingPath, universityPath } from './navigation.js';
-import { getUniversityIntroduction, renderUniversityIntroduction, renderIntroductionSources } from './university-introductions.js';
+import { directoryPath, homePath, readRoute, rankingPath, universityPath } from './navigation.js';
 
-export const siteName = '대학의 정석';
+export const siteName = '대학 탐색기';
 export const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const undergraduate = new Set(getAvailableDepartmentFields({ level: 'undergraduate' }).flatMap(f => f.disciplines.map(d => d.id)));
 export const rankingTopics = getAvailableDepartmentFields({ level: 'all' }).flatMap(f =>
   f.disciplines.map(d => ({ ...d, field: f.id, label: d.isCollege ? `${f.name} 종합` : d.name, level: undergraduate.has(d.id) ? 'undergraduate' : 'graduate' })));
 const topics = new Map(rankingTopics.map(d => [d.id, d]));
 export const getRankingTopic = id => topics.get(id);
-export const sitePaths = ['/', rankingPath(), '/universities/', ...rankingTopics.map(d => rankingPath(d.id)), ...universities.map(u => universityPath(u.id))];
+export const sitePaths = [...new Set([homePath, rankingPath(), directoryPath, ...rankingTopics.map(d => rankingPath(d.id)), ...universities.map(u => universityPath(u.id))])];
 const urlFor = (path, siteUrl) => siteUrl ? new URL(path, siteUrl).href : path;
 
 export function pageMetadata(route, siteUrl = '') {
@@ -38,17 +37,17 @@ export function pageMetadata(route, siteUrl = '') {
   }
   const title = university || route.type === 'directory' ? `${heading} — ${siteName}` : `${siteName} — ${heading}`;
   const canonical = urlFor(route.path, siteUrl);
-  const breadcrumbs = [{ '@type': 'ListItem', position: 1, name: siteName, item: urlFor('/', siteUrl) }];
-  if (route.path !== '/') breadcrumbs.push({ '@type': 'ListItem', position: 2, name: heading, item: canonical });
+  const breadcrumbs = [{ '@type': 'ListItem', position: 1, name: siteName, item: urlFor(homePath, siteUrl) }];
+  if (route.path !== homePath) breadcrumbs.push({ '@type': 'ListItem', position: 2, name: heading, item: canonical });
   const entity = university ? {
     '@type': 'CollegeOrUniversity', name: university.name, alternateName: university.en || undefined,
-    description: getUniversityIntroduction(university).sentences.join(' '),
+    description,
     url: canonical, sameAs: university.profileSource || undefined,
     logo: university.logo?.symbolPath ? urlFor(university.logo.symbolPath, siteUrl) : undefined,
   } : undefined;
   const structuredData = {
     '@context': 'https://schema.org', '@graph': [
-      { '@type': 'WebSite', '@id': urlFor('/#website', siteUrl), name: siteName, url: urlFor('/', siteUrl), inLanguage: 'ko-KR' },
+      { '@type': 'WebSite', '@id': urlFor(`${homePath}#website`, siteUrl), name: siteName, url: urlFor(homePath, siteUrl), inLanguage: 'ko-KR' },
       { '@type': university ? 'WebPage' : 'CollectionPage', name: title, description, url: canonical, inLanguage: 'ko-KR', mainEntity: entity },
       { '@type': 'BreadcrumbList', itemListElement: breadcrumbs },
     ],
@@ -104,7 +103,7 @@ function staticRanking(rows) {
 
 export function renderStaticPage(page) {
   const e = escapeHtml;
-  let content = '<p><a href="/">전공별 대학 탐색으로 돌아가기</a></p>';
+  let content = `<p><a href="${homePath}">전공별 대학 탐색으로 돌아가기</a></p>`;
   if (page.topic) {
     const filters = { discipline: page.topic.id, level: page.topic.level };
     const assessment = getDepartmentPrimaryAssessment(filters);
@@ -119,13 +118,11 @@ export function renderStaticPage(page) {
   } else if (page.university) {
     const u = page.university;
     content = `<p>${e(u.kind)} · ${e(u.establishment)} · ${e(u.region)}</p>
-      ${renderUniversityIntroduction(u, e)}
       ${u.lifecycle.state === 'closed' || u.lifecycle.state === 'merged' ? '<p>폐교·통합 이력이 있는 과거 공시 기관입니다. 현행 모집 기관으로 해석하지 마세요.</p>' : ''}
       <h2>공식 학과·학위</h2><p>${e(u.degreeNames.join(' · ') || '학위 공시 미연결')} · ${u.financialOnly ? '학과 공시 미연결' : `${u.programCount}개 학과 공시 건수`}</p>
       <h2>캠퍼스</h2><ul>${u.campuses.map(c => `<li>${e(c.branch)} · ${e(c.region)} · ${e(c.address || '주소 미공시')}</li>`).join('')}</ul>
       <h2>공식 확인·출처</h2>${u.profileSource ? `<p><a href="${e(u.profileSource)}">학교 공식 홈페이지</a></p>` : ''}
       <p><a href="${e(directorySources[u.sourceId].url)}">${e(directorySources[u.sourceId].title)}</a> · ${e(directoryStats.reviewedOn)} 확인</p>
-      ${renderIntroductionSources(u, e)}
       <p>동일 학과의 학위·주야·캠퍼스 공시는 구분합니다. 공시 등재는 현행 모집·인증을 보장하지 않습니다.</p>
       <p><a href="https://www.academyinfo.go.kr/">대학알리미 등록금·장학금 공시 확인</a></p>
       ${u.parentId ? `<p><a href="${universityPath(u.parentId)}">소속 학교 보기</a></p>` : ''}
@@ -139,7 +136,7 @@ export function renderStaticPage(page) {
       return `<section><h2>${e(cohort[0].nationalGroup.label)}</h2>${staticRanking(cohort)}</section>`;
     }).join('')}<footer><h2>출처·산정 기준</h2><p>공표 선호도 → 공표 종합평가 → 편집 보완점수 순으로 정렬하며 서로 다른 지표를 합성한 공식 순위가 아닙니다.</p><ul>${[brandRankingSources['joongang-perception-2026'], nationalRankingSources.results, directorySources['official-departments']].map(source => `<li><a href="${e(source.url)}">${e(source.title)}</a></li>`).join('')}</ul></footer>`;
   }
-  return `<header class="seo-header"><a href="/">${siteName}</a><nav aria-label="주요 탐색"><a href="/rankings/">한국 대학 순위</a><a href="/universities/">전체 대학</a></nav></header>
+  return `<header class="seo-header"><a href="${homePath}">${siteName}</a><nav aria-label="주요 탐색"><a href="${rankingPath()}">한국 대학 순위</a><a href="${directoryPath}">전체 대학</a></nav></header>
     <main id="main-content" class="seo-content" tabindex="-1"><h1>${e(page.heading)}</h1><p>${e(page.description)}</p>${content}</main>`;
 }
 

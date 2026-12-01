@@ -66,7 +66,7 @@ function StudentHeader({ currentHash, currentPath }) {
     { href: '/#ongoing-support', label: '코칭·멘토십' },
     { href: '/#process', label: '진행 과정' },
     { href: '/research', label: '학습과학 자료' },
-    { href: '/explorer', label: '대학 탐색' },
+    { href: '/university-explorer/', label: '대학 탐색기', newTab: true },
   ];
 
   useEffect(() => { setMenuOpen(false); }, [currentHash, currentPath]);
@@ -80,11 +80,14 @@ function StudentHeader({ currentHash, currentPath }) {
     }}>
       <a className="home-link" href="/#home" aria-label="달빛에듀 홈" onClick={() => setMenuOpen(false)}><Logo /></a>
       <nav id={navigationId} aria-label="주요 메뉴" className={menuOpen ? 'nav-open' : ''}>
-        {links.map(({ href, label }) => (
+        {links.map(({ href, label, newTab }) => (
           <a
             key={href}
             href={href}
-            aria-current={href === '/research' || href === '/explorer' ? currentPath.startsWith(href) ? 'page' : undefined : currentPath === '/' && currentHash === href.slice(1) ? 'location' : undefined}
+            target={newTab ? '_blank' : undefined}
+            rel={newTab ? 'noopener noreferrer' : undefined}
+            aria-label={newTab ? `${label} (새 탭에서 열림)` : undefined}
+            aria-current={newTab ? undefined : href === '/research' ? currentPath.startsWith(href) ? 'page' : undefined : currentPath === '/' && currentHash === href.slice(1) ? 'location' : undefined}
             onClick={() => setMenuOpen(false)}
           >{label}</a>
         ))}
@@ -541,19 +544,11 @@ function ScrollToTop() {
   );
 }
 
-function UniversityExplorer() {
-  return (
-    <main className="university-explorer-page">
-      <iframe title="한국 대학·전공 탐색기" src="/university-explorer/" />
-    </main>
-  );
-}
-
 export default function App({ initialPath, initialHash } = {}) {
   const [pathname, setPathname] = useState(() => initialPath ?? window.location.pathname);
   const [hash, setHash] = useState(() => initialHash ?? window.location.hash);
   const route = getRoute(pathname);
-  const { isAdmin: isAdminPage, isResearch: isResearchPage, isExplorer: isExplorerPage, readingId } = route;
+  const { isAdmin: isAdminPage, isResearch: isResearchPage, readingId } = route;
   const submitConsultation = async (student, { service, slotId, nonce }) => {
     if (service === 'paid') return startPaidBooking(student, slotId, nonce);
     return bookingApi('/requests', { method: 'POST', body: { intake: student, requestId: nonce } });
@@ -608,7 +603,7 @@ export default function App({ initialPath, initialHash } = {}) {
 
   return (
     <>
-      <div hidden={isResearchPage || isExplorerPage || !route.found}>
+      <div hidden={isResearchPage || !route.found}>
         {route.found && (typeof window !== 'undefined' || !isResearchPage) && (isAdminPage
           ? <div className="admin-page" id="admin"><Sidebar /><BookingAdmin onBack={() => navigateTo('/#home')} /></div>
           : <StudentPage onSubmit={submitConsultation} hash={hash} pathname={pathname} />)}
@@ -617,13 +612,6 @@ export default function App({ initialPath, initialHash } = {}) {
         <div className="student-page research-page">
           <StudentHeader currentHash={hash} currentPath={pathname} />
           <ResearchPage readingId={readingId} />
-          <SiteFooter />
-        </div>
-      )}
-      {isExplorerPage && (
-        <div className="student-page explorer-page">
-          <StudentHeader currentHash={hash} currentPath={pathname} />
-          <UniversityExplorer />
           <SiteFooter />
         </div>
       )}

@@ -41,11 +41,35 @@ test('production routes serve crawler-ready HTML, noindex private pages, proper 
   assert.match(await explorer.text(), /src="\/university-explorer\/src\/main\.js"/);
   const explorerRoute = await fetch(base + '/university-explorer/university/ajou/');
   assert.equal(explorerRoute.status, 200);
-  assert.match(await explorerRoute.text(), /id="app"/);
+  const explorerHtml = await explorerRoute.text();
+  assert.match(explorerHtml, /id="app"/);
+  assert.match(explorerHtml, /<h1\b/);
+  assert.match(explorerHtml, /property="og:title"/);
+  assert.equal((explorerHtml.match(/rel="canonical"/g) ?? []).length, 1);
+  assert.equal((explorerHtml.match(/name="robots"/g) ?? []).length, 1);
+  assert.match(explorerHtml, /rel="canonical" href="[^"]*\/university-explorer\/university\/ajou\/"/);
+  const explorerCanonicalRedirect = await fetch(base + '/university-explorer/university/ajou', { redirect: 'manual' });
+  assert.equal(explorerCanonicalRedirect.status, 301);
+  assert.equal(explorerCanonicalRedirect.headers.get('location'), '/university-explorer/university/ajou/');
+  const explorerConfig = await (await fetch(base + '/university-explorer/site-config.js')).text();
+  assert.match(explorerConfig, /"measurementId":"(?:|G-[A-Z0-9]{6,})"/);
+  const explorerRanking = await fetch(base + '/university-explorer/rankings/cs/');
+  assert.equal(explorerRanking.status, 200);
+  assert.match(await explorerRanking.text(), /대학 탐색기.*컴퓨터공학 전공별 대학 순위/);
   const explorerData = await fetch(base + '/university-explorer/src/institution-admissions/ajou.json');
   assert.equal(explorerData.status, 200);
   assert.match(explorerData.headers.get('content-type'), /application\/json/);
   assert.ok(Array.isArray(await explorerData.json()));
+  const compressedModule = await fetch(base + '/university-explorer/src/official-directory.js', {
+    headers: { 'Accept-Encoding': 'gzip' },
+  });
+  assert.equal(compressedModule.headers.get('content-encoding'), 'gzip');
+  assert.equal(compressedModule.headers.get('cache-control'), 'no-cache');
+  const cachedModule = await fetch(base + '/university-explorer/src/official-directory.js', {
+    headers: { 'Accept-Encoding': 'gzip', 'If-None-Match': compressedModule.headers.get('etag') },
+  });
+  assert.equal(cachedModule.status, 304);
+  assert.match(await compressedModule.text(), /officialInstitutions/);
   for (const path of getPublicPaths()) {
     const response = await fetch(base + path);
     assert.equal(response.status, 200, path);
@@ -72,12 +96,17 @@ test('production routes serve crawler-ready HTML, noindex private pages, proper 
     assert.equal(redirect.status, 301);
     assert.equal(redirect.headers.get('location'), canonical);
   }
+  const explorerRedirect = await fetch(base + '/explorer', { redirect: 'manual' });
+  assert.equal(explorerRedirect.status, 301);
+  assert.equal(explorerRedirect.headers.get('location'), '/university-explorer/');
   const pdf = RESEARCH_READINGS.find((item) => item.pdfFile);
   const response = await fetch(base + '/readings/' + pdf.pdfFile);
   assert.equal(response.headers.get('content-type'), 'application/pdf');
   assert.ok(Buffer.from(await response.arrayBuffer()).subarray(0, 5).equals(Buffer.from('%PDF-')));
   const sitemap = await (await fetch(base + '/sitemap.xml')).text();
   assert.ok(sitemap.includes(`${origin}/research`));
+  assert.ok(sitemap.includes(`${origin}/university-explorer/`));
+  assert.ok(sitemap.includes(`${origin}/university-explorer/rankings/cs/`));
   assert.doesNotMatch(sitemap, /\/admin|\/payment/);
   assert.match(await (await fetch(base + '/robots.txt')).text(), /Sitemap: https:\/\/dalbit.example\/sitemap.xml/);
   const privateData = await fetch(base + '/api/admin/board');

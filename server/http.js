@@ -1,7 +1,10 @@
-import { readFileSync, existsSync, statSync } from 'node:fs';
+import { createReadStream, readFileSync, existsSync, statSync } from 'node:fs';
 import { resolve, extname, sep } from 'node:path';
+import { pipeline } from 'node:stream';
+import { constants as zlibConstants, createGzip } from 'node:zlib';
 import { getRoute } from '../src/navigation.js';
 import { createPublicDocument, getPageSeo, renderRobots, renderSitemap } from '../src/seo.js';
+import { readRoute as readExplorerRoute } from '../public/university-explorer/src/navigation.js';
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -20,6 +23,12 @@ export function sendJson(response, status, data) {
     'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow',
   });
   response.end(JSON.stringify(data));
+}
+
+function getExplorerSitemapPaths(sitemap) {
+  return [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)]
+    .map(([, location]) => new URL(location).pathname)
+    .filter((path) => path.startsWith('/university-explorer/'));
 }
 
 export async function readJson(request) {
@@ -53,7 +62,11 @@ export function servePublicPage(request, response, url, { staticRoot, publicOrig
   const method = request.method;
   requireValue(method === 'GET' || method === 'HEAD', '지원하지 않는 요청입니다.', 405);
   if (path === '/robots.txt' || path === '/sitemap.xml') {
-    const content = path === '/robots.txt' ? renderRobots(publicOrigin) : renderSitemap(publicOrigin);
+    const sitemapPath = staticRoot ? resolve(staticRoot, 'sitemap.xml') : null;
+    const content = path === '/robots.txt' ? renderRobots(publicOrigin)
+      : sitemapPath && existsSync(sitemapPath)
+        ? renderSitemap(publicOrigin, getExplorerSitemapPaths(readFileSync(sitemapPath, 'utf8')))
+        : renderSitemap(publicOrigin);
     response.writeHead(200, {
       'Content-Type': path === '/robots.txt' ? 'text/plain; charset=utf-8' : 'application/xml; charset=utf-8',
       'X-Content-Type-Options': 'nosniff',
@@ -62,6 +75,11 @@ export function servePublicPage(request, response, url, { staticRoot, publicOrig
     return;
   }
   requireValue(staticRoot, '프런트엔드 개발 서버를 이용해 주세요.', 404);
+  if (path === '/explorer') {
+    response.writeHead(301, { Location: '/university-explorer/' });
+    response.end();
+    return;
+  }
   const seoPath = path.endsWith('/index.html') ? path.slice(0, -'/index.html'.length) || '/' : path;
   const route = getRoute(seoPath);
   const isExplorerApp = path === '/university-explorer' || path.startsWith('/university-explorer/');
@@ -75,22 +93,56 @@ export function servePublicPage(request, response, url, { staticRoot, publicOrig
     response.end();
     return;
   }
+  if (isExplorerApp && !extname(path)) {
+    const explorerRoute = readExplorerRoute({ pathname: path });
+    if (explorerRoute.type !== 'not-found' && explorerRoute.path !== path) {
+      response.writeHead(301, { Location: explorerRoute.path + url.search });
+      response.end();
+      return;
+    }
+  }
   const root = resolve(staticRoot);
   const target = resolve(root, `.${decodeURIComponent(path)}`);
   requireValue(target === root || target.startsWith(root + sep), '잘못된 경로입니다.', 400);
   const isAsset = Boolean(extname(target));
   if (isAsset) requireValue(existsSync(target) && statSync(target).isFile(), '파일을 찾을 수 없습니다.', 404);
+  const explorerPage = isExplorerApp ? resolve(target, 'index.html') : null;
   const asset = isAsset ? target : route.found ? resolve(target, 'index.html')
-    : isExplorerApp ? resolve(root, 'university-explorer/index.html') : resolve(root, '404.html');
+    : isExplorerApp ? existsSync(explorerPage) ? explorerPage : resolve(root, 'university-explorer/index.html') : resolve(root, '404.html');
   requireValue(existsSync(asset), '먼저 npm run build를 실행해 주세요.', 503);
   const seo = !isExplorerApp && extname(asset) === '.html' ? getPageSeo(seoPath, publicOrigin) : null;
+  const appAssetStat = isExplorerApp && isAsset ? statSync(asset) : null;
+  const etag = appAssetStat ? `W/"${appAssetStat.size.toString(16)}-${Math.trunc(appAssetStat.mtimeMs).toString(16)}"` : null;
+  if (etag && request.headers['if-none-match'] === etag) {
+    response.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache', Vary: 'Accept-Encoding' });
+    response.end();
+    return;
+  }
+  const contentType = contentTypes[extname(asset)] || 'application/octet-stream';
+  const compressible = !seo && ['text/html; charset=utf-8', 'text/javascript', 'text/css', 'application/json; charset=utf-8', 'image/svg+xml'].includes(contentType);
+  const acceptsGzip = (request.headers['accept-encoding'] || '').split(',').some((encoding) => {
+    const [name, ...parameters] = encoding.trim().split(';');
+    return name.toLowerCase() === 'gzip' && !parameters.some((parameter) => /^q=0(?:\.0*)?$/i.test(parameter.trim()));
+  });
+  const gzip = compressible && acceptsGzip;
   response.writeHead(seo?.status || 200, {
-    'Content-Type': contentTypes[extname(asset)] || 'application/octet-stream',
+    'Content-Type': contentType,
     'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin',
+    ...(compressible && { Vary: 'Accept-Encoding' }),
+    ...(gzip && { 'Content-Encoding': 'gzip' }),
+    ...(isExplorerApp && { 'Cache-Control': 'no-cache', ...(etag && { ETag: etag }) }),
     ...(seo && {
       'X-Robots-Tag': seo.robots,
       'Cache-Control': seo.robots.startsWith('noindex') ? 'no-store' : 'public, max-age=0, must-revalidate',
     }),
   });
-  response.end(method === 'HEAD' ? undefined : seo ? createPublicDocument(readFileSync(asset, 'utf8'), seo) : readFileSync(asset));
+  if (method === 'HEAD') {
+    response.end();
+  } else if (gzip) {
+    pipeline(createReadStream(asset), createGzip({ level: zlibConstants.Z_BEST_SPEED }), response, (error) => {
+      if (error && !response.destroyed) response.destroy(error);
+    });
+  } else {
+    response.end(seo ? createPublicDocument(readFileSync(asset, 'utf8'), seo) : readFileSync(asset));
+  }
 }
