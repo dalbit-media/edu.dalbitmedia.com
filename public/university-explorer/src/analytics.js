@@ -84,5 +84,4 @@ export function mountAnalyticsControls(analytics, document = globalThis.document
     analytics.choose(button.dataset.consent);
     dialog.close();
   });
-  if (analytics.needsConsent) dialog.showModal();
 }
