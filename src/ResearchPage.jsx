@@ -1,6 +1,16 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Download } from 'lucide-react';
-import { getResearchReadings, RESEARCH_COURSES, RESEARCH_READINGS, RESEARCH_TOPICS, UW_PROGRAM_URL } from './researchLibrary';
+import {
+  getResearchReadings,
+  RESEARCH_COURSES,
+  RESEARCH_READINGS,
+  RESEARCH_READING_OVERLAPS,
+  RESEARCH_ERAS,
+  RESEARCH_PERSPECTIVES,
+  KEY_SCHOLAR_ROUTES,
+  RESEARCH_TOPICS,
+  UW_PROGRAM_URL,
+} from './researchLibrary';
 import { ARTICLE_DETAILS, getArticleReadingStats } from './researchArticleDetails';
 import { navigateTo } from './navigation';
 
@@ -15,13 +25,56 @@ const TOPICS = [
   ...RESEARCH_TOPICS,
 ];
 
-export function ResearchCards({ featured = false, topic = 'all', courseCode = null }) {
-  const readings = getResearchReadings({ featured, topic, courseCode });
+function ResearchFilterTag({ type, value, label, onSelectFilter, isActive = false }) {
+  const className = `research-tag-chip research-tag-${type}${isActive ? ' is-active' : ''}`;
+  return onSelectFilter ? (
+    <button type="button" className={className} aria-pressed={isActive} onClick={() => onSelectFilter(type, value)}>{label}</button>
+  ) : (
+    <span className={className}>{label}</span>
+  );
+}
+
+function ResearchTagRow({ label, type, values, onSelectFilter, activeValue = 'all' }) {
+  return (
+    <div className="research-tag-row">
+      <span className="research-tag-row-label">{label}</span>
+      <div className="research-tag-values">
+        {values.map((value) => (
+          <ResearchFilterTag
+            key={value}
+            type={type}
+            value={value}
+            label={type === 'perspective'
+              ? RESEARCH_PERSPECTIVES.find((perspective) => perspective.id === value)?.label || value
+              : value}
+            onSelectFilter={onSelectFilter}
+            isActive={activeValue === value}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function ResearchCards({
+  featured = false,
+  topic = 'all',
+  courseCode = null,
+  era = 'all',
+  perspective = 'all',
+  keyword = 'all',
+  scholar = 'all',
+  activeFilters = {},
+  items = null,
+  onSelectFilter = null,
+}) {
+  const readings = items || getResearchReadings({ featured, topic, courseCode, era, perspective, keyword, scholar });
 
   return (
     <div className={`learning-grid${featured ? ' research-preview' : ''}`}>
       {readings.map((item) => {
         const domain = RESEARCH_TOPICS.find((category) => category.id === item.topic);
+        const overlaps = RESEARCH_READING_OVERLAPS.filter(({ readingIds }) => readingIds.includes(item.id));
         return (
           <article className={`learning-card research-card${item.courseCode ? ' research-course-card' : ''}`} key={item.id} data-reading-id={item.id}>
             <div className="research-card-labels">
@@ -44,6 +97,27 @@ export function ResearchCards({ featured = false, topic = 'all', courseCode = nu
               </>
             )}
             <p className={item.courseCode ? 'research-card-summary' : undefined}>{item.summary}</p>
+            <div className="research-card-taxonomy" aria-label="학습과학 관점, 키워드와 주요 학자">
+              <ResearchTagRow label="관점" type="perspective" values={item.perspectives} activeValue={activeFilters.perspective} onSelectFilter={onSelectFilter} />
+              <ResearchTagRow label="키워드" type="keyword" values={item.keywords} activeValue={activeFilters.keyword} onSelectFilter={onSelectFilter} />
+              <ResearchTagRow label="학자" type="scholar" values={item.scholars} activeValue={activeFilters.scholar} onSelectFilter={onSelectFilter} />
+            </div>
+            {overlaps.length > 0 && (
+              <div className="research-intersections" aria-label="겹치는 읽기 자료">
+                {overlaps.map(({ type, readingIds }) => {
+                  const relatedCourses = [...new Set(readingIds
+                    .filter((readingId) => readingId !== item.id)
+                    .map((readingId) => RESEARCH_READINGS.find((reading) => reading.id === readingId))
+                    .filter(Boolean)
+                    .map((reading) => reading.courseCode || '전체 문헌'))];
+                  return (
+                    <small className="research-intersection" key={readingIds.join('-')}>
+                      {type === 'same-reading' ? '공통 읽기' : '같은 도서의 관련 범위'} · {relatedCourses.join(', ')}
+                    </small>
+                  );
+                })}
+              </div>
+            )}
             {!item.courseCode && <small>{item.limitation}</small>}
             {item.pdfFile ? (
               <a
@@ -67,9 +141,31 @@ export function ResearchCards({ featured = false, topic = 'all', courseCode = nu
   );
 }
 
+function ResearchChronology({ topic, courseCode, era: selectedEraId, perspective, keyword, scholar, activeFilters, onSelectFilter }) {
+  return (
+    <div className="research-chronology">
+      {RESEARCH_ERAS.map((era) => {
+        if (selectedEraId !== 'all' && selectedEraId !== era.id) return null;
+        const readings = getResearchReadings({ topic, courseCode, era: era.id, perspective, keyword, scholar });
+        if (readings.length === 0) return null;
+        return (
+          <section className="research-era-group" key={era.id} aria-labelledby={`research-era-${era.id}`}>
+            <header className="research-era-heading">
+              <span>{era.dateLabel}</span>
+              <h2 id={`research-era-${era.id}`}>{era.label}</h2>
+              <p>{era.description}</p>
+            </header>
+            <ResearchCards items={readings} activeFilters={activeFilters} onSelectFilter={onSelectFilter} />
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 export function ResearchNote() {
   return (
-    <p className="research-note">이 목록은 이론과 연구를 검토하기 위한 참고자료입니다. 자료별 연구 대상, 맥락과 적용 범위를 고려해야 하며, 소개된 연구는 달빛에듀 상담의 효과나 개인의 성적·진로 결과를 입증하지 않습니다. 일부 원문은 도서 구매나 기관 로그인이 필요하고, 출판 링크의 재판 연도는 원저 연도와 다를 수 있습니다. 과목별 한국어 요약·해설은 제공 자료를 바탕으로 작성했으며 원문을 대체하지 않습니다. 보라색 카드에서 상세 해설과 원문 PDF에 접근할 수 있습니다. 원문 이용에는 저작권과 해당 이용 조건이 적용됩니다.</p>
+    <p className="research-note">이 목록은 이론과 연구를 검토하기 위한 참고자료입니다. 자료별 연구 대상, 맥락과 적용 범위를 고려해야 하며, 소개된 연구는 달빛에듀 상담의 효과나 개인의 성적·진로 결과를 입증하지 않습니다. 일부 원문은 도서 구매나 기관 로그인이 필요하고, 출판 링크의 재판 연도는 원저 연도와 다를 수 있습니다. 과목별 한국어 요약·해설은 제공된 PDF 자료에 한해 작성했으며 원문을 대체하지 않습니다. 보라색 카드에서 제공된 PDF의 상세 해설·원문을 보거나, 참고 문헌의 출판 정보·원문 링크를 확인할 수 있습니다. 원문 이용에는 저작권과 해당 이용 조건이 적용됩니다.</p>
   );
 }
 
@@ -157,13 +253,68 @@ function ReadingDetail({ readingId }) {
 }
 
 export default function ResearchPage({ readingId = null }) {
-  const [selection, setSelection] = useState({ topic: 'all', courseCode: null, isInitialView: true });
-  const { topic, courseCode, isInitialView } = selection;
+  const [selection, setSelection] = useState({
+    topic: 'all',
+    courseCode: null,
+    browseMode: 'topics',
+    era: 'all',
+    perspective: 'all',
+    keyword: 'all',
+    scholar: 'all',
+    isInitialView: true,
+  });
+  const { topic, courseCode, browseMode, era, perspective, keyword, scholar, isInitialView } = selection;
   const resultsRef = useRef(null);
-  const selectedTopic = courseCode ? RESEARCH_COURSES.find((item) => item.code === courseCode) : TOPICS.find((item) => item.id === topic);
-  const count = getResearchReadings({ topic, courseCode }).length;
-  const startingReading = RESEARCH_READINGS.find((item) => item.id === selectedTopic.startWith);
+  const selectedEra = RESEARCH_ERAS.find((item) => item.id === era);
+  const selectedTopic = courseCode
+    ? RESEARCH_COURSES.find((item) => item.code === courseCode)
+    : browseMode === 'chronology'
+      ? {
+        label: era === 'all' ? '연대별 문헌' : selectedEra.dateLabel,
+        question: era === 'all' ? '연대별 학습과학·인간 발달 문헌' : selectedEra.label,
+        description: '출판 연도를 기준으로 읽기를 묶었습니다. 각 시대의 관점은 서로 겹치며, 연구 분야가 한 시점에 시작되거나 끝났다는 뜻은 아닙니다.',
+        startWith: null,
+      }
+      : TOPICS.find((item) => item.id === topic);
+  const count = getResearchReadings({ topic, courseCode, era, perspective, keyword, scholar }).length;
+  const startingReading = selectedTopic.startWith
+    ? RESEARCH_READINGS.find((item) => item.id === selectedTopic.startWith)
+    : null;
+  const activeFilterLabels = [
+    courseCode,
+    era !== 'all' && selectedEra?.dateLabel,
+    perspective !== 'all' && RESEARCH_PERSPECTIVES.find((item) => item.id === perspective)?.label,
+    keyword !== 'all' && keyword,
+    scholar !== 'all' && scholar,
+  ].filter(Boolean);
+  const activeFilters = { perspective, keyword, scholar };
+  const headingLabel = activeFilterLabels.length ? activeFilterLabels.join(' · ') : selectedTopic.label;
+  const headingTitle = activeFilterLabels.length ? activeFilterLabels.join(' · ') : selectedTopic.question;
+  const hasTagFilters = perspective !== 'all' || keyword !== 'all' || scholar !== 'all';
   const LibraryHeading = isInitialView ? 'h2' : 'h1';
+  const selectFromCard = (type, value) => {
+    setSelection({
+      topic: 'all',
+      courseCode: null,
+      browseMode: 'topics',
+      era: 'all',
+      perspective: type === 'perspective' ? (perspective === value ? 'all' : value) : 'all',
+      keyword: type === 'keyword' ? (keyword === value ? 'all' : value) : 'all',
+      scholar: type === 'scholar' ? (scholar === value ? 'all' : value) : 'all',
+      isInitialView: false,
+    });
+  };
+  const handleBrowseTabKeyDown = (event) => {
+    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const nextMode = event.key === 'Home'
+      ? 'topics'
+      : event.key === 'End'
+        ? 'chronology'
+        : browseMode === 'topics' ? 'chronology' : 'topics';
+    setSelection((current) => ({ ...current, browseMode: nextMode, isInitialView: false }));
+    event.currentTarget.parentElement.querySelector(`[data-browse-mode="${nextMode}"]`)?.focus();
+  };
 
   useLayoutEffect(() => {
     if (!readingId && !selection.isInitialView) {
@@ -175,25 +326,142 @@ export default function ResearchPage({ readingId = null }) {
     <main className="research-main">
       <aside className="research-sidebar" aria-labelledby="research-topics-heading">
         <span className="eyebrow">학습과학·인간 발달</span>
-        <h2 id="research-topics-heading">문헌 분류: 8개 주제</h2>
-        <p>학습의 인지적·사회문화적 과정과 교육 환경에 관한 문헌을 분류했습니다.</p>
-        <div className="research-filters" role="group" aria-label="연구 주제 선택">
-          {TOPICS.map((item) => (
-            <button type="button" key={item.id} aria-label={item.label} aria-pressed={!courseCode && topic === item.id} aria-controls="research-results" onClick={() => {
-              setSelection({ topic: item.id, courseCode: null, isInitialView: false });
+        <h2 id="research-topics-heading">문헌 탐색</h2>
+        <p>주제별 또는 시대별로 문헌을 둘러보고, 관점과 학자 태그로 범위를 좁힐 수 있습니다.</p>
+        <div className="research-view-tabs" role="tablist" aria-label="문헌 탐색 방식">
+          <button
+            type="button"
+            id="research-tab-topics"
+            role="tab"
+            data-browse-mode="topics"
+            aria-selected={browseMode === 'topics'}
+            aria-controls="research-panel-topics"
+            tabIndex={browseMode === 'topics' ? 0 : -1}
+            onKeyDown={handleBrowseTabKeyDown}
+            onClick={() => {
+              setSelection((current) => ({ ...current, browseMode: 'topics', isInitialView: false }));
+              if (readingId !== null) navigateTo('/research');
+            }}
+          >주제별</button>
+          <button
+            type="button"
+            id="research-tab-chronology"
+            role="tab"
+            data-browse-mode="chronology"
+            aria-selected={browseMode === 'chronology'}
+            aria-controls="research-panel-chronology"
+            tabIndex={browseMode === 'chronology' ? 0 : -1}
+            onKeyDown={handleBrowseTabKeyDown}
+            onClick={() => {
+              setSelection((current) => ({ ...current, browseMode: 'chronology', isInitialView: false }));
+              if (readingId !== null) navigateTo('/research');
+            }}
+          >연대별</button>
+        </div>
+        <div id="research-panel-topics" role="tabpanel" aria-labelledby="research-tab-topics" hidden={browseMode !== 'topics'}>
+          <div className="research-filters" role="group" aria-label="연구 주제 선택">
+            {TOPICS.map((item) => (
+              <button type="button" key={item.id} aria-label={item.label} aria-pressed={browseMode === 'topics' && !courseCode && topic === item.id} aria-controls="research-results" onClick={() => {
+                setSelection((current) => ({
+                  ...current,
+                  topic: item.id,
+                  courseCode: null,
+                  browseMode: 'topics',
+                  era: 'all',
+                  isInitialView: false,
+                }));
+                if (readingId !== null) navigateTo('/research');
+              }}>
+                <span>{item.label.replaceAll('·', ' · ')}</span>
+                <span className="research-topic-count" aria-hidden="true">{getResearchReadings({ topic: item.id }).length}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div id="research-panel-chronology" role="tabpanel" aria-labelledby="research-tab-chronology" hidden={browseMode !== 'chronology'}>
+          <div className="research-filters" role="group" aria-label="시대별 문헌 선택">
+            <button type="button" aria-pressed={browseMode === 'chronology' && era === 'all'} aria-controls="research-results" onClick={() => {
+              setSelection((current) => ({
+                ...current,
+                topic: 'all',
+                courseCode: null,
+                browseMode: 'chronology',
+                era: 'all',
+                isInitialView: false,
+              }));
               if (readingId !== null) navigateTo('/research');
             }}>
-              <span>{item.label.replaceAll('·', ' · ')}</span>
-              <span className="research-topic-count" aria-hidden="true">{getResearchReadings({ topic: item.id }).length}</span>
+              <span>전체 시대</span>
+              <span className="research-topic-count" aria-hidden="true">{getResearchReadings().length}</span>
             </button>
-          ))}
+            {RESEARCH_ERAS.map((item) => (
+              <button type="button" key={item.id} aria-pressed={browseMode === 'chronology' && era === item.id} aria-controls="research-results" onClick={() => {
+                setSelection((current) => ({
+                  ...current,
+                  topic: 'all',
+                  courseCode: null,
+                  browseMode: 'chronology',
+                  era: item.id,
+                  isInitialView: false,
+                }));
+                if (readingId !== null) navigateTo('/research');
+              }}>
+                <span>{item.dateLabel} · {item.label}</span>
+                <span className="research-topic-count" aria-hidden="true">{getResearchReadings({ era: item.id }).length}</span>
+              </button>
+            ))}
+          </div>
         </div>
+        <details className="research-facet-menu">
+          <summary>학습과학 관점</summary>
+          <div className="research-facet-list" role="group" aria-label="학습과학 관점 필터">
+            <button type="button" aria-pressed={perspective === 'all'} onClick={() => {
+              setSelection((current) => ({ ...current, perspective: 'all', isInitialView: false }));
+              if (readingId !== null) navigateTo('/research');
+            }}>모든 관점</button>
+            {RESEARCH_PERSPECTIVES.map((item) => (
+              <button type="button" key={item.id} aria-pressed={perspective === item.id} onClick={() => {
+                setSelection((current) => ({
+                  ...current,
+                  perspective: current.perspective === item.id ? 'all' : item.id,
+                  isInitialView: false,
+                }));
+                if (readingId !== null) navigateTo('/research');
+              }}>
+                <span>{item.label}</span>
+                <span className="research-topic-count" aria-hidden="true">{getResearchReadings({ perspective: item.id }).length}</span>
+              </button>
+            ))}
+          </div>
+        </details>
+        <details className="research-facet-menu">
+          <summary>주요 학자 필터</summary>
+          <div className="research-facet-list" role="group" aria-label="주요 학자 선택">
+            <button type="button" aria-pressed={scholar === 'all'} onClick={() => {
+              setSelection((current) => ({ ...current, scholar: 'all', isInitialView: false }));
+              if (readingId !== null) navigateTo('/research');
+            }}>모든 학자</button>
+            {[...new Set(scholar !== 'all' && !KEY_SCHOLAR_ROUTES.includes(scholar) ? [scholar, ...KEY_SCHOLAR_ROUTES] : KEY_SCHOLAR_ROUTES)].map((name) => (
+              <button type="button" key={name} aria-pressed={scholar === name} onClick={() => {
+                setSelection((current) => ({
+                  ...current,
+                  scholar: current.scholar === name ? 'all' : name,
+                  isInitialView: false,
+                }));
+                if (readingId !== null) navigateTo('/research');
+              }}>
+                <span>{name}</span>
+                <span className="research-topic-count" aria-hidden="true">{getResearchReadings({ scholar: name }).length}</span>
+              </button>
+            ))}
+          </div>
+        </details>
         <details className="research-course-menu" open>
           <summary>UW Learning Science</summary>
           <div className="research-course-filters" role="group" aria-label="UW Learning Science 과목 선택">
             {RESEARCH_COURSES.map((course) => (
               <button type="button" key={course.code} aria-label={course.code} aria-pressed={courseCode === course.code} aria-controls="research-results" onClick={() => {
-                setSelection({ topic: 'all', courseCode: course.code, isInitialView: false });
+                setSelection((current) => ({ ...current, topic: 'all', courseCode: course.code, era: 'all', isInitialView: false }));
                 if (readingId !== null) navigateTo('/research');
               }}>
                 <span>{course.code}</span>
@@ -213,29 +481,67 @@ export default function ResearchPage({ readingId = null }) {
             <h1 id="research-page-heading" tabIndex={-1}>학습과학·인간 발달 연구 자료</h1>
             <p className="research-mission">이론적 관점, 실증적 결과와 교육적 적용의 구분</p>
             <p>학습자의 흥미, 인지, 문화와 참여를 학습과학 및 인간 발달 연구의 관점에서 검토합니다. 각 자료의 핵심 논의와 연구 맥락을 소개하고, 교육·학습에 적용할 때의 범위와 한계를 함께 제시합니다.</p>
-            <p>학생, 보호자와 교육 관계자가 참고할 수 있도록 문헌 {RESEARCH_READINGS.length}편을 8개 주제로 정리했습니다. 과목별 제공 자료에는 원문에 근거한 요약·해설과 PDF 쪽수별 참조를 포함합니다.</p>
+            <p>학생, 보호자와 교육 관계자가 참고할 수 있도록 문헌 {RESEARCH_READINGS.length}편을 주제별·연대별로 정리했습니다. 과목별 제공 자료에는 원문에 근거한 요약·해설과 PDF 쪽수별 참조를 포함합니다.</p>
+            <p><a className="research-link" href="/research-writing">연구 글쓰기 작업실 · 샘플 논문과 DOCX 템플릿 →</a></p>
           </section>
         )}
         <section ref={resultsRef} className="learning-section" aria-labelledby="research-library-heading">
           <div>
             <div className="section-heading research-domain-heading">
-              <span className="eyebrow">{selectedTopic.label}</span>
-              <LibraryHeading id="research-library-heading">{selectedTopic.question}</LibraryHeading>
+              <span className="eyebrow">{headingLabel}</span>
+              <LibraryHeading id="research-library-heading">{headingTitle}</LibraryHeading>
               <p>{selectedTopic.description}</p>
-              <div className="research-starting-point">
-                <BookOpen size={18} aria-hidden="true" />
-                <div>
-                  <span>주제 입문 자료</span>
-                  <a
-                    href={startingReading.pdfFile ? `/research/${startingReading.id}` : startingReading.url}
-                    target={startingReading.pdfFile ? undefined : '_blank'}
-                    rel={startingReading.pdfFile ? undefined : 'noopener noreferrer'}
-                  >{startingReading.publication} {startingReading.pdfFile ? '→' : '↗'}</a>
+              {startingReading && !activeFilterLabels.length && (
+                <div className="research-starting-point">
+                  <BookOpen size={18} aria-hidden="true" />
+                  <div>
+                    <span>주제 입문 자료</span>
+                    <a
+                      href={startingReading.pdfFile ? `/research/${startingReading.id}` : startingReading.url}
+                      target={startingReading.pdfFile ? undefined : '_blank'}
+                      rel={startingReading.pdfFile ? undefined : 'noopener noreferrer'}
+                    >{startingReading.publication} {startingReading.pdfFile ? '→' : '↗'}</a>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
-            <p className="research-count" role="status">{selectedTopic.label} · 문헌 {count}편</p>
-            <ResearchCards topic={topic} courseCode={courseCode} />
+            <div className="research-count-row">
+              <p className="research-count" role="status">{headingLabel} · 문헌 {count}편</p>
+              {hasTagFilters && (
+                <button type="button" className="research-clear-filters" onClick={() => {
+                  setSelection((current) => ({
+                    ...current,
+                    perspective: 'all',
+                    keyword: 'all',
+                    scholar: 'all',
+                    isInitialView: false,
+                  }));
+                }}>학습과학 태그 초기화</button>
+              )}
+            </div>
+            {browseMode === 'chronology' ? (
+              <ResearchChronology
+                topic={topic}
+                courseCode={courseCode}
+                era={era}
+                perspective={perspective}
+                keyword={keyword}
+                scholar={scholar}
+                activeFilters={activeFilters}
+                onSelectFilter={selectFromCard}
+              />
+            ) : (
+              <ResearchCards
+                topic={topic}
+                courseCode={courseCode}
+                era={era}
+                perspective={perspective}
+                keyword={keyword}
+                scholar={scholar}
+                activeFilters={activeFilters}
+                onSelectFilter={selectFromCard}
+              />
+            )}
           </div>
           <ResearchNote />
           <p className="research-note research-reference">

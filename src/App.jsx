@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import ResearchPage, { ResearchCards, ResearchNote } from './ResearchPage';
+import ResearchWritingPage from './ResearchWritingPage';
 import BookingAdmin from './BookingAdmin';
 import { ConsultationChoice, PaymentReturn } from './ConsultationBooking';
 import { ApiError, bookingApi, startPaidBooking } from './bookingApi';
@@ -87,7 +88,7 @@ function StudentHeader({ currentHash, currentPath }) {
             target={newTab ? '_blank' : undefined}
             rel={newTab ? 'noopener noreferrer' : undefined}
             aria-label={newTab ? `${label} (새 탭에서 열림)` : undefined}
-            aria-current={newTab ? undefined : href === '/research' ? currentPath.startsWith(href) ? 'page' : undefined : currentPath === '/' && currentHash === href.slice(1) ? 'location' : undefined}
+            aria-current={newTab ? undefined : href === '/research' ? (currentPath === href || currentPath.startsWith(`${href}/`)) ? 'page' : undefined : currentPath === '/' && currentHash === href.slice(1) ? 'location' : undefined}
             onClick={() => setMenuOpen(false)}
           >{label}</a>
         ))}
@@ -603,8 +604,8 @@ export default function App({ initialPath, initialHash } = {}) {
 
   return (
     <>
-      <div hidden={isResearchPage || !route.found}>
-        {route.found && (typeof window !== 'undefined' || !isResearchPage) && (isAdminPage
+      <div hidden={isResearchPage || route.isWriting || !route.found}>
+        {route.found && !route.isWriting && (typeof window !== 'undefined' || !isResearchPage) && (isAdminPage
           ? <div className="admin-page" id="admin"><Sidebar /><BookingAdmin onBack={() => navigateTo('/#home')} /></div>
           : <StudentPage onSubmit={submitConsultation} hash={hash} pathname={pathname} />)}
       </div>
@@ -612,6 +613,13 @@ export default function App({ initialPath, initialHash } = {}) {
         <div className="student-page research-page">
           <StudentHeader currentHash={hash} currentPath={pathname} />
           <ResearchPage readingId={readingId} />
+          <SiteFooter />
+        </div>
+      )}
+      {route.isWriting && (
+        <div className="student-page">
+          <StudentHeader currentHash={hash} currentPath={pathname} />
+          <ResearchWritingPage />
           <SiteFooter />
         </div>
       )}

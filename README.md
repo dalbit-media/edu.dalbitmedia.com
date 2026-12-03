@@ -24,6 +24,18 @@ only, set `GOOGLE_ANALYTICS_ID=G-XXXXXXXXXX` in `.env` before building. Tracking
 starts automatically when configured unless the browser's GPC or Do Not Track
 setting blocks it. Leave the ID blank to disable analytics.
 
+## Research writing workspace
+
+The separate `/research-writing` workspace downloads a sample conceptual article
+or a blank research template as DOCX. Open and edit the file in the free,
+open-source LibreOffice Writer, then save and back up the file on your device.
+The page itself is not a word processor and does not upload or autosave documents.
+DOCX formatting can vary across office suites. The sample is a draft based on
+the supplied personal account, seven course-tagged readings in this site's
+collection, and three related works; verify the personal account, citations and
+claims against the sources before sharing or submitting it. The course labels
+are the site's classification, not an official UW reading list.
+
 ## Consultation services
 
 The consultation overview focuses on learning-science-informed career and academic
@@ -192,7 +204,7 @@ slash. Local development defaults to `http://127.0.0.1:5173`. Rebuild when chang
 the deployment origin so static metadata and client-side navigation agree.
 Only this public origin is exposed to the browser; credentials remain server-only.
 
-The build pre-renders 14 indexable pages: the homepage, `/research`, and twelve
+The build pre-renders 15 indexable pages: the homepage, `/research`, `/research-writing`, and twelve
 `/research/<reading-id>` course-reading details. Each has visible HTML without
 JavaScript, a distinct title and description, a canonical URL, Korean Open Graph
 and Twitter metadata, a 1200-by-630 social preview, and relevant JSON-LD.

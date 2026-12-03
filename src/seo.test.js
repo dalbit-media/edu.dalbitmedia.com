@@ -8,7 +8,7 @@ const origin = 'https://dalbit.example';
 
 test('all public pages have unique titles, descriptions, absolute canonicals and structured data', () => {
   const paths = getPublicPaths();
-  assert.equal(paths.length, 14);
+  assert.equal(paths.length, 15);
   const titles = new Set();
   const descriptions = new Set();
   for (const path of paths) {
@@ -57,7 +57,7 @@ test('admin, transactional callbacks and missing pages are noindex and never adv
 
 test('sitemap lists only owned indexable pages and robots lets crawlers read admin noindex directives', () => {
   const sitemap = renderSitemap(origin);
-  assert.equal((sitemap.match(/<loc>/g) ?? []).length, 15);
+  assert.equal((sitemap.match(/<loc>/g) ?? []).length, 16);
   for (const path of getPublicPaths()) assert.ok(sitemap.includes(`<loc>${origin}${path}</loc>`));
   assert.ok(sitemap.includes(`<loc>${origin}/university-explorer/</loc>`));
   assert.doesNotMatch(sitemap, /\/admin|\/payment|\/404|#\/research/);

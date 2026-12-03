@@ -30,13 +30,14 @@ test('student navigation shares accessible links while administrator access live
   for (const href of ['/#about', '/#ongoing-support', '/#process', '/research', '/university-explorer/']) {
     assert.ok(header.includes(`href: '${href}'`), `Missing navigation target: ${href}`);
   }
+  assert.doesNotMatch(header, /research-writing|연구 글쓰기/);
   assert.match(header, /href="\/#consultation"/);
   assert.match(header, /aria-current=/);
   assert.match(header, /aria-controls=\{navigationId\}/);
   assert.match(header, /event\.key === 'Escape'/);
   assert.match(footer, /className="footer-admin-link" href="\/admin" rel="nofollow">관리자<\/a>/);
   assert.match(app, /const route = getRoute\(pathname\)/);
-  assert.equal((app.match(/<StudentHeader currentHash=\{hash\} currentPath=\{pathname\} \/>/g) ?? []).length, 3);
+  assert.equal((app.match(/<StudentHeader currentHash=\{hash\} currentPath=\{pathname\} \/>/g) ?? []).length, 4);
   assert.match(header, /href: '\/university-explorer\/', label: '대학 탐색기', newTab: true/);
   assert.match(header, /target=\{newTab \? '_blank' : undefined\}/);
   assert.match(header, /rel=\{newTab \? 'noopener noreferrer' : undefined\}/);
